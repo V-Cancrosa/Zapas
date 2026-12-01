@@ -4,6 +4,10 @@ Plik ciągłości między sesjami. Dopisywać na górze, najnowsze pierwsze.
 
 ## Dyrygent Dysków
 
+### 2026-12-01: decyzja: porządkujemy wszystko
+- Użytkownik: plan obejmuje **wszystko** (luzem + zawartość folderów + foldery),
+  nie tylko pliki luzem. Projekt zaktualizowany (sekcja „Foldery w planie”).
+
 ### 2026-12-01: projekt etapu 1 gotowy do akceptacji
 - Problem: na 5 kontach Google pliki leżą luzem, nie wiadomo, co gdzie jest.
 - Wybrane podejście **B**: skrypt robi spis → Claude planuje foldery → użytkownik

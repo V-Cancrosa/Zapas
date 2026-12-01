@@ -29,7 +29,8 @@ Konta:
 
 **Cele (etap 1)**
 - Spis wszystkich plików należących do danego konta, zapisany do arkusza.
-- Propozycja folderów tematycznych i przypisanie każdego luźnego pliku (Claude).
+- Propozycja folderów tematycznych i przypisanie każdego pliku i folderu konta,
+  także tych już leżących w folderach (Claude).
 - Zatwierdzenie i poprawki przez użytkownika w arkuszu.
 - Wykonanie przeniesień przez skrypt, z dziennikiem pozwalającym je cofnąć.
 - Najpierw tylko na mcratmed; po udanym teście kolejne konta.
@@ -88,6 +89,24 @@ Zakładki:
 | uzasadnienie | Claude | krótko, dlaczego tam |
 | decyzja | użytkownik | `OK` / `NIE` / własna ścieżka (nadpisuje folder_docelowy) |
 | status | skrypt | `przeniesiony` / `pominięty: …` / `błąd: …` |
+
+### Foldery w planie
+
+Spis obejmuje wszystko, co należy do konta: pliki (luzem i w folderach) oraz
+same foldery, czyli wiersze z typem `application/vnd.google-apps.folder`.
+Claude może zaproponować dla danego folderu jedną z dwóch rzeczy:
+
+- **przenieść folder w całości**: `folder_docelowy` w wierszu folderu; zawartość
+  jedzie razem z nim i wiersze jego plików zostają bez celu;
+- **rozebrać folder**: wiersz folderu bez celu, cele wpisane pojedynczym plikom
+  w środku.
+
+Dla jednego folderu nigdy obu naraz. Skrypt przenosi najpierw foldery, potem
+pliki. Kontrola „czy plik nadal leży tam, gdzie w spisie” działa dalej, bo
+przeniesienie folderu nie zmienia ID rodzica plików w środku.
+
+Foldery, które po porządkach zostaną puste, skrypt tylko oznacza
+(`status` = `pusty`) przy następnym spisie. Nie usuwa ich.
 
 **`Dziennik`**: każde przeniesienie: czas, konto, id, nazwa, skąd (ID i ścieżka),
 dokąd (ID i ścieżka). Na tej podstawie działa cofanie.
@@ -149,9 +168,9 @@ Funkcje uruchamiane ręcznie:
 3. Skrypt samodzielny, zainstalowany na każdym koncie osobno, a nie przypięty do
    arkusza. Menu w arkuszu nie działa w aplikacji mobilnej, a samodzielny skrypt
    da się później podpiąć pod harmonogram.
-4. Plan obejmuje **tylko pliki luzem** w Mój Dysk. Istniejące foldery pojawiają
-   się w spisie, ale bez `folder_docelowy`, chyba że Claude osobno zaproponuje
-   ich przeniesienie, a użytkownik to zatwierdzi.
+4. ~~Tylko pliki luzem~~ → **decyzja użytkownika (2026-12-01): plan obejmuje
+   wszystko**, czyli pliki luzem, pliki w istniejących folderach i same foldery.
+   Szczegóły w sekcji „Foldery w planie”.
 5. Wszystko po polsku: nazwy kolumn, folderów i komunikaty skryptu.
 6. Kod, ten dokument i kamienie milowe leżą w repo `Zapas`.
 
