@@ -1,0 +1,7 @@
+{
+  "name": "zapas",
+  "private": true,
+  "scripts": {
+    "test": "node --test dyrygent/test/*.test.js"
+  }
+}
