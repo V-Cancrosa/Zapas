@@ -17,7 +17,7 @@ test('przenosi do nowej ścieżki, tworzy foldery i wpis w dzienniku', () => {
   const fallout = d.rodzicId('p1');
   assert.equal(d.drzewo[fallout].nazwa, 'Fallout');
   assert.equal(d.rodzicId('p2'), fallout);
-  assert.deepEqual([...r.wyniki.map(w => ({ ...w }))], [{ wiersz: 0, status: 'przeniesiony' }, { wiersz: 1, status: 'przeniesiony' }]);
+  assert.deepEqual([...r.wyniki.map(w => ({ ...w }))], [{ wiersz: 0, id: 'p1', status: 'przeniesiony' }, { wiersz: 1, id: 'p2', status: 'przeniesiony' }]);
   assert.equal(r.dziennik.length, 2);
   assert.deepEqual([...r.dziennik[0]], ['T', 'ja@x', 'przeniesienie', 'p1', 'p1', 'R', '/', fallout, '/RPG/Fallout', '']);
   assert.equal(r.zostalo, 0);
@@ -52,4 +52,13 @@ test('przerwanie po przekroczeniu czasu', () => {
   const r = g.wykonajZadania([zad('p1', '/Z', 'R', 0), zad('p2', '/Z', 'R', 1), zad('p3', '/Z', 'R', 2)], d, opcje(() => n++ < 1));
   assert.equal(r.wyniki.length, 1);
   assert.equal(r.zostalo, 2);
+});
+
+test('poKazdym wołane zaraz po każdym zadaniu, przed następnym ruchem (I2)', () => {
+  const d = fakeDrive({ p1: { nazwa: 'p1', rodzic: 'R' }, p2: { nazwa: 'p2', rodzic: 'R' } });
+  const zapis = [];
+  g.wykonajZadania([zad('p1', '/Z', 'R', 0), zad('p2', '/Z', 'R', 1)], d, {
+    ...opcje(), poKazdym: (wynik, wpis) => zapis.push([wynik.wiersz, wynik.status, wpis ? wpis[3] : null, d.wywolaniaPrzenies]),
+  });
+  assert.deepEqual(zapis, [[0, 'przeniesiony', 'p1', 1], [1, 'przeniesiony', 'p2', 2]]);
 });

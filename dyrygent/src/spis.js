@@ -34,3 +34,29 @@ function oznaczPuste(wiersze) {
     if (w[K.typ] === MIME_FOLDER && !rodzice[w[K.id]]) w[K.status] = STATUS.PUSTY;
   });
 }
+
+// Przenosi niewykonany plan (cel, uzasadnienie, decyzja) ze starego spisu do nowego, po id.
+function przeniesPlan(stare, nowe) {
+  var plan = {};
+  stare.forEach(function (w) {
+    if (String(w[K.status]) !== '' && w[K.status] !== STATUS.PUSTY) return;
+    plan[w[K.id]] = w;
+  });
+  nowe.forEach(function (w) {
+    var s = plan[w[K.id]];
+    if (!s) return;
+    w[K.folder_docelowy] = s[K.folder_docelowy];
+    w[K.uzasadnienie] = s[K.uzasadnienie];
+    w[K.decyzja] = s[K.decyzja];
+  });
+}
+
+// Usuwa powtórzone wiersze tego samego id (np. po przerwanym spisie), zostawia pierwszy.
+function bezPowtorzen(wiersze) {
+  var widziane = {};
+  return wiersze.filter(function (w) {
+    if (widziane[w[K.id]]) return false;
+    widziane[w[K.id]] = true;
+    return true;
+  });
+}

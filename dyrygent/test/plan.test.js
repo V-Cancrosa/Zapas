@@ -77,3 +77,19 @@ test('nieznana decyzja trafia do błędów', () => {
   const r = g.wybierzZadania([wiersz({ id: 'p', decyzja: 'może' })], 'ja@x');
   assert.deepEqual([...r.bledy.map(b => ({ ...b }))], [{ wiersz: 0, status: 'błąd: nieznana decyzja' }]);
 });
+
+test('konflikt wykrywany po przodkach także poza Mój Dysk (I4)', () => {
+  const w = [
+    wiersz({ id: 'F', nazwa: 'F', folder: true, gdzie: '(poza Mój Dysk)', rodzic: 'obcy', cel: '/A', decyzja: 'OK' }),
+    wiersz({ id: 'S', nazwa: 'S', folder: true, gdzie: '(poza Mój Dysk)', rodzic: 'F' }),
+    wiersz({ id: 'p', gdzie: '(poza Mój Dysk)', rodzic: 'S', cel: '/B', decyzja: 'OK' }),
+  ];
+  const r = g.wybierzZadania(w, 'ja@x');
+  assert.deepEqual([...r.zadania.map(z => z.id)], ['F']);
+  assert.deepEqual([...r.bledy.map(b => ({ ...b }))], [{ wiersz: 2, status: 'błąd: konflikt z przeniesieniem folderu F' }]);
+});
+
+test('folder oznaczony jako pusty da się przenieść (I6)', () => {
+  const w = [wiersz({ id: 'f', folder: true, cel: '/Z', decyzja: 'OK', status: 'pusty (brak własnych plików)' })];
+  assert.deepEqual([...g.wybierzZadania(w, 'ja@x').zadania.map(z => z.id)], ['f']);
+});

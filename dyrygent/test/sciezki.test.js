@@ -43,3 +43,8 @@ test('sciezkaFolderu', () => {
   assert.equal(g.sciezkaFolderu('f3', mapa, 'R'), '(poza Mój Dysk)');
   assert.equal(g.sciezkaFolderu('p1', mapa, 'R'), '(poza Mój Dysk)');
 });
+
+test('bloki: ciągłe zakresy indeksów (do usuwania wierszy od dołu)', () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(g.bloki([7, 2, 3, 4, 9, 8]))), [{ start: 7, n: 3 }, { start: 2, n: 3 }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(g.bloki([]))), []);
+});

@@ -32,12 +32,6 @@ function wczytaj_(sh, ileKolumn) {
   return sh.getRange(2, 1, n, ileKolumn).getValues().map(function (w) { return w.map(wartosc_); });
 }
 
-function zapiszWszystko_(sh, wiersze, ileKolumn) {
-  var n = sh.getLastRow() - 1;
-  if (n > 0) sh.getRange(2, 1, n, ileKolumn).clearContent();
-  if (wiersze.length) sh.getRange(2, 1, wiersze.length, ileKolumn).setValues(wiersze);
-}
-
 function dopisz_(sh, wiersze, ileKolumn) {
   if (!wiersze.length) return;
   sh.getRange(sh.getLastRow() + 1, 1, wiersze.length, ileKolumn).setValues(wiersze);
@@ -91,6 +85,23 @@ function drive_() {
   };
 }
 
+// ---------- zapisy do arkusza po id (wiersze mogą się przesuwać, gdy inne konta robią spis) ----------
+
+var DOPISEK_STARY = ' (stary spis)';
+
+function usunWiersze_(sh, indeksy) {
+  bloki(indeksy).forEach(function (b) { sh.deleteRows(b.start + 2, b.n); });
+}
+
+function zapiszStatus_(sh, konto, id, status) {
+  var n = sh.getLastRow() - 1;
+  if (n < 1) return;
+  var klucze = sh.getRange(2, K.konto + 1, n, 2).getValues(); // konto, id
+  for (var i = 0; i < klucze.length; i++) {
+    if (klucze[i][0] === konto && klucze[i][1] === id) { sh.getRange(i + 2, K.status + 1).setValue(status); return; }
+  }
+}
+
 // ---------- spis ----------
 
 function spis() {
@@ -105,8 +116,14 @@ function spis() {
 
   while (true) {
     if (faza === 'start') {
-      var inne = wczytaj_(sh, ile).filter(function (w) { return w[K.konto] !== konto; });
-      zapiszWszystko_(sh, inne, ile);
+      // Stary spis tego konta zostaje oznaczony (nie usunięty), żeby przenieść z niego niewykonany plan.
+      var stare = [];
+      wczytaj_(sh, ile).forEach(function (w, i) { if (w[K.konto] === konto) stare.push(i); });
+      bloki(stare).forEach(function (b) {
+        var wart = [];
+        for (var j = 0; j < b.n; j++) wart.push([konto + DOPISEK_STARY]);
+        sh.getRange(b.start + 2, K.konto + 1, b.n, 1).setValues(wart);
+      });
       faza = 'foldery';
       token = null;
       props.setProperty('spis_faza', faza);
@@ -121,10 +138,14 @@ function spis() {
         ? (czyFoldery ? DriveApp.continueFolderIterator(token) : DriveApp.continueFileIterator(token))
         : (czyFoldery ? DriveApp.searchFolders(ZAPYTANIE_WLASNE) : DriveApp.searchFiles(ZAPYTANIE_WLASNE));
       var partia = [];
+      var zrzuc = function () {
+        dopisz_(sh, partia, ile);
+        partia = [];
+        props.setProperty('spis_token', it.getContinuationToken());
+      };
       while (it.hasNext()) {
         if (!czyZdaze()) {
-          dopisz_(sh, partia, ile);
-          props.setProperty('spis_token', it.getContinuationToken());
+          zrzuc();
           log_('Nie zdążyłem — uruchom spis ponownie (faza: ' + faza + ').');
           return;
         }
@@ -137,7 +158,7 @@ function spis() {
           zmodyfikowano: e.getLastUpdated(),
           rodzicId: pierwszyRodzic_(e)
         }, konto, mapa, rootId));
-        if (partia.length >= PARTIA) { dopisz_(sh, partia, ile); partia = []; }
+        if (partia.length >= PARTIA) zrzuc();
       }
       dopisz_(sh, partia, ile);
       faza = czyFoldery ? 'pliki' : 'koniec';
@@ -148,19 +169,27 @@ function spis() {
       continue;
     }
 
-    // faza 'koniec': ścieżki od nowa (mapa folderów jest już pełna), duplikaty, puste foldery
+    // faza 'koniec': bez powtórzeń, ścieżki od nowa, plan ze starego spisu, duplikaty, puste foldery
     var dane = wczytaj_(sh, ile);
-    var mapaKoncowa = mapaZArkusza_(sh, konto, dane);
-    var moje = dane.filter(function (w) { return w[K.konto] === konto; });
+    var indeksyStare = [], indeksyNowe = [];
+    dane.forEach(function (w, i) {
+      if (w[K.konto] === konto + DOPISEK_STARY) indeksyStare.push(i);
+      else if (w[K.konto] === konto) indeksyNowe.push(i);
+    });
+    var stareWiersze = indeksyStare.map(function (i) { return dane[i]; });
+    var moje = bezPowtorzen(indeksyNowe.map(function (i) { return dane[i].slice(); }));
+    var mapaKoncowa = mapaZArkusza_(sh, konto, moje);
     moje.forEach(function (w) {
       w[K.folder_teraz] = sciezkaFolderu(w[K.id_folderu_teraz], mapaKoncowa, rootId);
       w[K.luzem] = w[K.id_folderu_teraz] === rootId ? 'TAK' : '';
       w[K.duplikat_z] = '';
       w[K.status] = '';
     });
+    przeniesPlan(stareWiersze, moje);
     oznaczDuplikaty(moje);
     oznaczPuste(moje);
-    zapiszWszystko_(sh, dane, ile);
+    usunWiersze_(sh, indeksyStare.concat(indeksyNowe));
+    dopisz_(sh, moje, ile);
     ustawKonto_('ostatni_spis', teraz_());
     props.deleteProperty('spis_faza');
     props.deleteProperty('spis_token');
@@ -179,21 +208,26 @@ function mapaZArkusza_(sh, konto, dane) {
 // ---------- wykonaj ----------
 
 function wykonaj() {
+  var sh = zakladka_('Pliki');
+  var shDziennik = zakladka_('Dziennik');
+  zakladka_('Konta');
   var props = PropertiesService.getUserProperties();
   var start = props.getProperty('wykonaj_start') || teraz_();
   props.setProperty('wykonaj_start', start);
   var konto = konto_();
-  var sh = zakladka_('Pliki');
-  var ile = KOLUMNY_PLIKI.length;
-  var dane = wczytaj_(sh, ile);
+  var dane = wczytaj_(sh, KOLUMNY_PLIKI.length);
 
   var plan = wybierzZadania(dane, konto);
-  var r = wykonajZadania(plan.zadania, drive_(), { konto: konto, teraz: teraz_, czyZdaze: zegar_() });
-
-  var statusy = dane.map(function (w) { return [w[K.status]]; });
-  plan.bledy.concat(r.wyniki).forEach(function (x) { statusy[x.wiersz] = [x.status]; });
-  if (statusy.length) sh.getRange(2, K.status + 1, statusy.length, 1).setValues(statusy);
-  dopisz_(zakladka_('Dziennik'), r.dziennik, KOLUMNY_DZIENNIK.length);
+  plan.bledy.forEach(function (b) { zapiszStatus_(sh, konto, dane[b.wiersz][K.id], b.status); });
+  var r = wykonajZadania(plan.zadania, drive_(), {
+    konto: konto,
+    teraz: teraz_,
+    czyZdaze: zegar_(),
+    poKazdym: function (wynik, wpis) {
+      if (wpis) dopisz_(shDziennik, [wpis], KOLUMNY_DZIENNIK.length);
+      zapiszStatus_(sh, konto, wynik.id, wynik.status);
+    }
+  });
   ustawKonto_('ostatnie_wykonanie', start);
 
   var policz = function (warunek) { return r.wyniki.filter(function (x) { return warunek(x.status); }).length; };

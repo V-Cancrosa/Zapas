@@ -17,7 +17,7 @@ var POZA_MOJ_DYSK = '(poza Mój Dysk)';
 var STATUS = {
   PRZENIESIONY: 'przeniesiony',
   RUSZONY: 'pominięty: plik ruszony od spisu',
-  PUSTY: 'pusty'
+  PUSTY: 'pusty (brak własnych plików)'
 };
 
 function blad(opis) {

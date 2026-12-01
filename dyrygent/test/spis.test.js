@@ -56,6 +56,26 @@ test('puste foldery', () => {
     g.wierszSpisu(meta('p1', 'x.pdf', 1, 'fA'), 'a', mapa, 'R')];
   g.oznaczPuste(w);
   assert.equal(w[0][g.K.status], '');
-  assert.equal(w[1][g.K.status], 'pusty');
+  assert.equal(w[1][g.K.status], 'pusty (brak własnych plików)');
   assert.equal(w[2][g.K.status], '');
+});
+
+test('przeniesPlan: niewykonane decyzje przechodzą do nowego spisu po id', () => {
+  const stary = g.wierszSpisu(meta('p1', 'x.pdf', 1, 'R'), 'a', mapa, 'R');
+  stary[g.K.folder_docelowy] = '/RPG'; stary[g.K.uzasadnienie] = 'bo tak'; stary[g.K.decyzja] = 'OK';
+  const wykonany = g.wierszSpisu(meta('p2', 'y.pdf', 1, 'R'), 'a', mapa, 'R');
+  wykonany[g.K.decyzja] = 'OK'; wykonany[g.K.folder_docelowy] = '/Z'; wykonany[g.K.status] = 'przeniesiony';
+  const nowe = ['p1', 'p2', 'p3'].map(id => g.wierszSpisu(meta(id, id, 1, 'R'), 'a', mapa, 'R'));
+  g.przeniesPlan([stary, wykonany], nowe);
+  assert.equal(nowe[0][g.K.folder_docelowy], '/RPG');
+  assert.equal(nowe[0][g.K.uzasadnienie], 'bo tak');
+  assert.equal(nowe[0][g.K.decyzja], 'OK');
+  assert.equal(nowe[1][g.K.decyzja], '', 'wykonane decyzje nie wracają');
+  assert.equal(nowe[2][g.K.decyzja], '');
+});
+
+test('bezPowtorzen: zostaje pierwszy wiersz każdego id', () => {
+  const w = ['p1', 'p2', 'p1'].map((id, i) => { const x = g.wierszSpisu(meta(id, 'n' + i, 1, 'R'), 'a', mapa, 'R'); return x; });
+  const wynik = g.bezPowtorzen(w);
+  assert.deepEqual([...wynik.map(x => x[g.K.nazwa])], ['n0', 'n1']);
 });

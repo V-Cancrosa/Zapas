@@ -21,20 +21,26 @@ function wykonajZadania(zadania, drive, opcje) {
   var wyniki = [];
   var dziennik = [];
   var cache = {};
+  // poKazdym(wynik, wpisDziennika|null) — adapter zapisuje od razu, żeby żaden ruch nie został bez śladu.
+  function zapisz(wynik, wpis) {
+    wyniki.push(wynik);
+    if (wpis) dziennik.push(wpis);
+    if (opcje.poKazdym) opcje.poKazdym(wynik, wpis);
+  }
   for (var i = 0; i < zadania.length; i++) {
     if (!opcje.czyZdaze()) return { wyniki: wyniki, dziennik: dziennik, zostalo: zadania.length - i };
     var z = zadania[i];
     try {
       if (drive.rodzicId(z.id) !== z.skadId) {
-        wyniki.push({ wiersz: z.wiersz, status: STATUS.RUSZONY });
+        zapisz({ wiersz: z.wiersz, id: z.id, status: STATUS.RUSZONY }, null);
         continue;
       }
       var celId = zapewnijSciezke(z.cel, drive, cache);
       drive.przenies(z.id, z.czyFolder, celId);
-      wyniki.push({ wiersz: z.wiersz, status: STATUS.PRZENIESIONY });
-      dziennik.push([opcje.teraz(), opcje.konto, 'przeniesienie', z.id, z.nazwa, z.skadId, z.skadSciezka, celId, z.cel, '']);
+      zapisz({ wiersz: z.wiersz, id: z.id, status: STATUS.PRZENIESIONY },
+        [opcje.teraz(), opcje.konto, 'przeniesienie', z.id, z.nazwa, z.skadId, z.skadSciezka, celId, z.cel, '']);
     } catch (e) {
-      wyniki.push({ wiersz: z.wiersz, status: blad(e && e.message ? e.message : String(e)) });
+      zapisz({ wiersz: z.wiersz, id: z.id, status: blad(e && e.message ? e.message : String(e)) }, null);
     }
   }
   return { wyniki: wyniki, dziennik: dziennik, zostalo: 0 };

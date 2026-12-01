@@ -16,6 +16,7 @@ function arkusz(naglowki) {
     grid,
     getLastRow: () => { let n = grid.length; while (n > 1 && grid[n - 1].every(x => x === '' || x == null)) n--; return n; },
     getRange: zakres,
+    deleteRows: (start, n) => { grid.splice(start - 1, n); },
   };
 }
 
@@ -32,7 +33,7 @@ function swiat(g) {
       getId: () => id, getName: () => e.nazwa, getMimeType: () => mime, getSize: () => rozmiar,
       getLastUpdated: () => new Date('2026-01-01T00:00:00Z'),
       getParents: () => iterator(e.rodzic ? [elementy[e.rodzic]] : []),
-      moveTo: (f) => { e.rodzic = f.getId(); },
+      moveTo: (f) => { if (swiat.przyRuchu) swiat.przyRuchu(id); e.rodzic = f.getId(); },
       isTrashed: () => e.kosz,
       getFoldersByName: (n) => iterator(Object.values(elementy).filter(x => x.folder && x.rodzic === id && x.nazwa === n)),
       createFolder: (n) => el('nowy-' + n, n, id, true),
@@ -102,4 +103,65 @@ test('spis → wykonaj → cofnij na udawanym Dysku', () => {
   assert.equal(s.elementy.p1.rodzic, 'ROOT', s.logi.join('\n'));
   assert.equal(s.elementy.fStare.rodzic, 'ROOT');
   assert.equal(s.zakladki.Dziennik.getLastRow(), 5);
+});
+
+function przygotuj() {
+  const g = zaladuj();
+  const s = swiat(g);
+  swiat.przyRuchu = null;
+  return { g, s, grid: s.zakladki.Pliki.grid };
+}
+const wierszId = (g, grid, id) => grid.findIndex(w => w[g.K.id] === id);
+
+test('wykonaj zapisuje status po id, nawet gdy wiersze przesuną się w trakcie (I1)', () => {
+  const { g, s, grid } = przygotuj();
+  const obcy = g.KOLUMNY_PLIKI.map(() => ''); obcy[g.K.konto] = 'inny@x'; obcy[g.K.id] = 'obcy1';
+  grid.splice(1, 0, obcy);
+  g.spis();
+  grid[wierszId(g, grid, 'p1')][g.K.decyzja] = '/A';
+  grid[wierszId(g, grid, 'p3')][g.K.decyzja] = '/A';
+  // inne konto w międzyczasie usuwa swój wiersz nad naszymi
+  swiat.przyRuchu = (id) => { if (id === 'p1') grid.splice(wierszId(g, grid, 'obcy1'), 1); };
+  g.wykonaj();
+  assert.equal(grid[wierszId(g, grid, 'p1')][g.K.status], 'przeniesiony', s.logi.join('\n'));
+  assert.equal(grid[wierszId(g, grid, 'p3')][g.K.status], 'przeniesiony');
+  assert.equal(grid[wierszId(g, grid, 'fStare')][g.K.status], '');
+});
+
+test('dziennik zapisany przed kolejnym ruchem (I2)', () => {
+  const { g, s, grid } = przygotuj();
+  g.spis();
+  grid[wierszId(g, grid, 'p1')][g.K.decyzja] = '/A';
+  grid[wierszId(g, grid, 'p3')][g.K.decyzja] = '/A';
+  const stanDziennika = [];
+  swiat.przyRuchu = () => stanDziennika.push(s.zakladki.Dziennik.getLastRow());
+  g.wykonaj();
+  assert.deepEqual(stanDziennika, [1, 2]);
+});
+
+test('brak zakładki Dziennik: nic nie jest przenoszone (I2)', () => {
+  const { g, s, grid } = przygotuj();
+  g.spis();
+  grid[wierszId(g, grid, 'p1')][g.K.decyzja] = '/A';
+  delete s.zakladki.Dziennik;
+  assert.throws(() => g.wykonaj(), /Dziennik/);
+  assert.equal(s.elementy.p1.rodzic, 'ROOT');
+});
+
+test('ponowny spis: bez powtórzeń i z zachowanym niewykonanym planem (I3, I5)', () => {
+  const { g, s, grid } = przygotuj();
+  g.spis();
+  grid[wierszId(g, grid, 'p1')][g.K.folder_docelowy] = '/RPG';
+  grid[wierszId(g, grid, 'p1')][g.K.decyzja] = 'OK';
+  // symulacja przerwanego spisu: faza 'pliki' bez tokenu, część wierszy już zapisana
+  g.spis();
+  s.props.spis_faza = 'pliki';
+  const kopia = grid[wierszId(g, grid, 'p2')].slice();
+  grid.push(kopia);
+  g.spis();
+  const moje = grid.slice(1).filter(w => String(w[g.K.konto]).startsWith('test@x'));
+  assert.equal(moje.length, 4, JSON.stringify(moje.map(w => [w[0], w[1]])));
+  assert.ok(moje.every(w => w[g.K.konto] === 'test@x'));
+  assert.equal(grid[wierszId(g, grid, 'p1')][g.K.decyzja], 'OK');
+  assert.equal(grid[wierszId(g, grid, 'p1')][g.K.folder_docelowy], '/RPG');
 });
