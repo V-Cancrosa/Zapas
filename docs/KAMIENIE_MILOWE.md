@@ -4,6 +4,12 @@ Plik ciągłości między sesjami. Dopisywać na górze, najnowsze pierwsze.
 
 ## Dyrygent Dysków
 
+### 2026-12-01: kod gotowy (Task 1–5), arkusz sterujący założony
+- Kod: `dyrygent/` (30 testów `npm test`), build: `node dyrygent/build.js <ID>` → `dist/Dyrygent.gs`.
+- Arkusz „Dyrygent Dysków” na vulpescancrosa, ID `18s6dv4tNPvUPZf3pwTs5XHolgcLfsy1-6MH_q04brTY`,
+  zakładki Pliki/Dziennik/Konta z nagłówkami, format komórek: tekst. **Jeszcze nieudostępniony.**
+- Następny krok: końcowa recenzja kodu → udostępnienie arkusza mcratmed (za zgodą) → instalacja.
+
 ### 2026-12-01: projekt zatwierdzony, plan wdrożenia gotowy
 - Zatwierdzone: konto główne vulpescancrosa (arkusz sterujący), test na mcratmed,
   osobny skrypt na każdym koncie, porządkujemy wszystko.
