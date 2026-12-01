@@ -4,6 +4,12 @@ Plik ciągłości między sesjami. Dopisywać na górze, najnowsze pierwsze.
 
 ## Dyrygent Dysków
 
+### 2026-12-01: projekt zatwierdzony, plan wdrożenia gotowy
+- Zatwierdzone: konto główne vulpescancrosa (arkusz sterujący), test na mcratmed,
+  osobny skrypt na każdym koncie, porządkujemy wszystko.
+- Plan: `docs/superpowers/plans/2026-12-01-dyrygent-dyskow.md` (6 tasków).
+- Następny krok: wybór sposobu wykonania → Task 1.
+
 ### 2026-12-01: decyzja: porządkujemy wszystko
 - Użytkownik: plan obejmuje **wszystko** (luzem + zawartość folderów + foldery),
   nie tylko pliki luzem. Projekt zaktualizowany (sekcja „Foldery w planie”).
